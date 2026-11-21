@@ -2,7 +2,7 @@
 
 **Live page:** [swim-safety.streamlit.app](https://swim-safety.streamlit.app) shows each site's risk today.
 
-This project predicts whether a water sample at one of England's 20 river bathing sites will fail its bacteria limits, using recent rain, river flow and upstream sewage spills, so a swimmer can judge whether the river is safe that day. The dataset was built from five public sources (about 1,000 samples, 4 million rain and flow readings, 73,000 sewage spills), not downloaded ready-made.
+This project predicts whether a water sample at one of England's 20 river bathing sites will fail its bacteria limits, using recent rain, river flow and upstream sewage spills, so a swimmer can judge whether the river is safe that day. I built the dataset from five public sources (about 1,000 samples, 4 million rain and flow readings, 73,000 sewage spills).
 
 ![Failure rate by rain in the previous 48 hours](results/figures/1_failure_rate_by_rain.png)
 

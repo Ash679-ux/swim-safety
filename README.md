@@ -126,6 +126,12 @@ streamlit run app.py
 
 The live rain comes from the EA real-time flood-monitoring API, whose gauges aren't always the ones the models were trained on. Outside the bathing season there are no new samples, so only the rain part can flag a site.
 
+The latest sample results come from `last_samples.csv`, not a live request: the EA's bathing-water API answered Streamlit Cloud's shared address with HTTP 429 (too many requests) even for a single call. During the season, refresh the file weekly from your own machine and commit it:
+
+```bash
+python scripts/update_last_samples.py
+```
+
 ## Tests
 
 `pytest` runs 38 unit tests of the core logic (`tests/test_funcs.py`): the failure label, pairing spill start/stop alerts, rain and weather windows (including that readings after a sample are never used), spills 'as known at the time', the site-history feature (including a check that the label can't leak into it) and the fast PR-AUC used for the bootstrap. They also run on GitHub on every push.
@@ -143,11 +149,12 @@ Code: MIT licence (see `LICENSE`). Data: EA bathing-water, hydrology and flood-m
 ```
 app.py            Streamlit page: each site's risk today (streamlit run app.py)
 sites.csv         site names and coordinates for app.py (written by step 04)
+last_samples.csv  latest sample result per site for app.py (update_last_samples.py)
 run_all.sh        runs the pipeline in order (./run_all.sh, or ./run_all.sh 06 to start at step 06)
 DATA_DECISIONS.md every data and modelling choice, and why
 RESULTS.md        full results: all models, calibration, error analysis, spills
 scripts/          numbered pipeline steps (01-13), check_sample_hours.py (figure 6, sample-time
-                  check), check_ea_warnings.py (EA warnings comparison) and shared code (common.py downloads, funcs.py tested core logic,
+                  check), check_ea_warnings.py (EA warnings comparison), update_last_samples.py (page's sample file) and shared code (common.py downloads, funcs.py tested core logic,
                   plotstyle.py figure style)
 tests/            unit tests (pytest)
 .github/workflows CI: runs the tests on every push

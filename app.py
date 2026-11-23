@@ -1,6 +1,6 @@
 """Is the river safe to swim in today? One Streamlit page applying the two-part rule.
 
-Run from the project root (reads sites.csv, written by 04_samples.py and committed):
+Run from the project root (reads sites.csv and last_samples.csv, both committed):
     streamlit run app.py
 
 A site is flagged if it rained more than RAIN_MM in the last 48 h (live EA rain
@@ -66,39 +66,16 @@ def rain_48h(lat, lon, now_ns):
     return float(np.mean(totals)) if totals else np.nan
 
 
-def last_results():
-    """Newest published sample for every bathing water: {id: (time, failed)}, in ONE request.
-    One request per site got HTTP 429 (too many requests) from the EA on Streamlit Cloud.
-    Pass/fail uses the same test as the model's previous-result feature: E. coli over 1000
-    or enterococci over 400."""
-    try:  # no retries: on Streamlit Cloud retries piled up behind HTTP 429s and the page hung
-        r = requests.get(f"{BASE}/doc/bathing-water.json", timeout=(5, 30), params={
-            "_view": "basic", "_pageSize": 1000, "_properties": (
-                "eubwidNotation,latestSampleAssessment.sampleDateTime,"
-                "latestSampleAssessment.escherichiaColiCount,latestSampleAssessment.intestinalEnterococciCount")})
-        r.raise_for_status()
-        items = r.json()["result"]["items"]
-    except (requests.RequestException, ValueError, KeyError) as e:
-        print(f"samples request failed: {e!r}", flush=True)
-        return {}
-    out = {}
-    for it in items:
-        s = it.get("latestSampleAssessment")
-        if not isinstance(s, dict) or not s.get("sampleDateTime"):
-            continue
-        # sampleDateTime comes as a URI ending in the local time; an hour out at most, fine for a 14-day cut-off
-        when = pd.Timestamp(str(s["sampleDateTime"]).rsplit("/", 1)[-1], tz="UTC")
-        ratio = max(float(s.get("escherichiaColiCount") or 0) / 1000,
-                    float(s.get("intestinalEnterococciCount") or 0) / 400)
-        out[it["eubwidNotation"]] = (when, ratio > 1)
-    return out
-
-
 st.title("Is the river safe to swim in today?")
 now = pd.Timestamp.now(tz="UTC")
 st.caption(f"Checked {now.tz_convert('Europe/London'):%d %B %Y, %H:%M}. Data refreshes every hour.")
 st.warning("Not official advice. For the Environment Agency's own pollution warnings, check "
            "[Swimfo](https://environment.data.gov.uk/bwq/profiles/) before you swim.")
+# The EA's bathing-water API returns HTTP 429 to Streamlit Cloud, so results come from a committed
+# file (scripts/update_last_samples.py). ponytail: refreshed by hand; a stale file just ages results out.
+_ls = pd.read_csv("last_samples.csv", parse_dates=["sample_time"])
+LATEST = {r.id: (r.sample_time.tz_localize("UTC"), bool(r.failed)) for r in _ls.itertuples()}
+st.caption(f"Sample results last updated by hand; newest sample {_ls.sample_time.max():%d %B %Y}.")
 if not (5 <= now.month <= 9):
     st.info("Outside the bathing season (May to September) there are no new samples, "
             "so only the rain part of the rule can flag a site.")
@@ -109,30 +86,27 @@ def site_row(s, now, rain, latest):
     reasons = (["rain"] if rain > RAIN_MM else []) + (["last result failed"] if recent and failed else [])
     risk = "Higher: " + " and ".join(reasons) if reasons else ("Unknown: no rain data" if np.isnan(rain) else "Lower")
     return {"Site": s.site, "lat": s.lat, "lon": s.long, "Risk": risk, "Rain, last 48 h (mm)": round(rain, 1),
-            "Last sample": f"{when:%d %b %Y}, {'fail' if failed else 'pass'}" if pd.notna(when)
-                           else "unavailable" if not latest else "none"}  # empty latest = the EA request failed
+            "Last sample": f"{when:%d %b %Y}, {'fail' if failed else 'pass'}" if pd.notna(when) else "none"}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)  # hourly: the EA rate-limited us at 15 min
-def build_rows(now_ns):
+def build_rows(now_ns, latest):
     """All sites at once: rain for one site took 20-35 s one by one, so 20 sites took minutes."""
     now = pd.Timestamp(now_ns, tz="UTC")
     sites = pd.read_csv("sites.csv")
     t0 = time.time()
-    pool = ThreadPoolExecutor(RAIN_WORKERS + 1)
-    samples = pool.submit(last_results)
+    pool = ThreadPoolExecutor(RAIN_WORKERS)
     futures = {pool.submit(rain_48h, s.lat, s.long, now.value): s for s in sites.itertuples()}
-    done, _ = wait([samples, *futures], timeout=DEADLINE_S)
+    done, _ = wait(futures, timeout=DEADLINE_S)
     pool.shutdown(wait=False, cancel_futures=True)  # don't let a stuck request hold up the page
-    latest = samples.result() if samples in done else {}
     rain_ok = sum(not np.isnan(f.result()) for f in done & futures.keys())
     print(f"samples: {len(latest)} sites; rain data: {rain_ok}/{len(sites)} sites; "
           f"{time.time() - t0:.0f} s", flush=True)
     return [site_row(s, now, f.result() if f in done else np.nan, latest) for f, s in futures.items()]
 
 
-with st.spinner("Fetching rain and sample results (about 30 seconds on the first load)..."):
-    rows = build_rows(now.floor("1h").value)
+with st.spinner("Fetching rain data (about 30 seconds on the first load)..."):
+    rows = build_rows(now.floor("1h").value, LATEST)
 
 COLOURS = {"Higher": ("#d62728", "#fbebeb"), "Lower": ("#2ca02c", "#e5f4e4"), "Unknown": ("#888888", "#f0efec")}
 table = pd.DataFrame(rows).sort_values(["Risk", "Site"])

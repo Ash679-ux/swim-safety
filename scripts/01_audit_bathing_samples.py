@@ -10,15 +10,12 @@ What it does
 3. Prints samples per site per year, and how many exceed two candidate
    E. coli thresholds, so you can decide whether to add regions.
 """
-import json
 import re
 
 import pandas as pd
 from tqdm import tqdm
 
-from common import BASE, RAW, get_all, text
-
-RAW.mkdir(parents=True, exist_ok=True)
+from common import load_register, load_samples, text
 
 # Name fragments for the candidate sites (case-insensitive regex).
 CANDIDATES = {
@@ -33,8 +30,7 @@ THRESHOLDS = [900, 1000]
 
 
 # 1. All bathing waters
-sites = get_all(f"{BASE}/doc/bathing-water.json", {})
-(RAW / "bathing_waters.json").write_text(json.dumps(sites))
+sites = load_register()
 print(f"{len(sites)} bathing waters in the register\n")
 
 matches = []
@@ -50,11 +46,7 @@ print("\nIf a match is wrong (e.g. a coastal 'Kingston'), drop it from CANDIDATE
 # 2. Samples for each matched site
 rows = []
 for label, name, sid in tqdm(matches, desc="Downloading samples", unit="site"):
-    samples = get_all(
-        f"{BASE}/doc/bathing-water-quality/in-season/sample.json",
-        {"bwq_bathingWater.eubwidNotation": sid},
-    )
-    (RAW / f"samples_{sid}.json").write_text(json.dumps(samples))
+    samples = load_samples(sid)
     tqdm.write(f"{name}: {len(samples)} samples downloaded")
     for it in samples:
         qual = it.get("escherichiaColiQualifier") or {}

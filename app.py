@@ -19,7 +19,6 @@ import requests
 import streamlit as st
 
 sys.path.insert(0, "scripts")
-from common import BASE  # noqa: E402
 from funcs import build_series, rain_total  # noqa: E402
 
 RAIN_MM = 2.7        # balanced rain-rule threshold, set on 2021-2025 data in 09_models.py

@@ -12,60 +12,29 @@ Run from the project root (after 01_audit_bathing_samples.py):
    (1000 and 400 are the inland "good" boundaries; record the final choice
    in the README's Data decisions section.)
 """
-import json
-
 import pandas as pd
 from tqdm import tqdm
 
-from common import BASE, RAW, all_text, get_all, text
+from common import load_register, load_samples, river_sites, text
 
-RAW.mkdir(parents=True, exist_ok=True)
 ECOLI_LIMIT, IE_LIMIT = 1000, 400
 SINCE = 2020  # spill (EDM) monitoring is patchy before about 2020
 
-# Which register types to include. The EA register labels every site as
-# River, Lake, Transitional (estuary) or Coastal. Add "LakeBathingWater"
-# here to include lakes and ponds as well.
-INCLUDE_TYPES = ["RiverBathingWater"]
-
-
-# 1. Register (reuse the copy saved by script 01 if it exists)
-reg_file = RAW / "bathing_waters.json"
-if reg_file.exists():
-    sites = json.loads(reg_file.read_text())
-else:
-    sites = get_all(f"{BASE}/doc/bathing-water.json", {})
-    reg_file.write_text(json.dumps(sites))
-
-
-# What does the register's "type" field contain? Print it so we can see.
-type_counts = pd.Series([all_text(s.get("type")) for s in sites]).value_counts()
-print("Register 'type' values:")
-print(type_counts.to_string(), "\n")
-
+# 1. River bathing waters (register cached in data/raw/bwq/)
 rivers, info = [], {}
-for s in sites:
+for s in river_sites(load_register()):
     name, sid = text(s.get("name")), text(s.get("eubwidNotation"))
-    stype = all_text(s.get("type"))
-    if any(t in stype for t in INCLUDE_TYPES):
-        rivers.append((name, sid))
-        info[name] = {"undertaker": text(s.get("appointedSewerageUndertaker"))}
+    rivers.append((name, sid))
+    info[name] = {"undertaker": text(s.get("appointedSewerageUndertaker"))}
 
-print(f"{len(rivers)} bathing waters of type {INCLUDE_TYPES}:")
+print(f"{len(rivers)} river bathing waters:")
 for name, sid in rivers:
     print(f"  {sid}  {name:45s} {info[name]['undertaker'][:30]}")
 
 # 2. Samples (cached)
 rows = []
 for name, sid in tqdm(rivers, desc="Downloading samples", unit="site"):
-    f = RAW / f"samples_{sid}.json"
-    if f.exists():
-        samples = json.loads(f.read_text())
-    else:
-        samples = get_all(f"{BASE}/doc/bathing-water-quality/in-season/sample.json",
-                          {"bwq_bathingWater.eubwidNotation": sid})
-        f.write_text(json.dumps(samples))
-    for it in samples:
+    for it in load_samples(sid):
         rows.append({
             "site": name, "id": sid,
             "date": text(it.get("sampleDateTime")),

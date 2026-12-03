@@ -104,7 +104,7 @@ def site_features(t, gauges, rain, flow_st, flow, flow_median, spills, links_km,
     else:
         f["flow"] = f["flow_rel"] = f["flow_change_24h"] = np.nan
     lr = np.log(f["flow_rel"]) if f["flow_rel"] and f["flow_rel"] > 0 else np.nan
-    f["flow_low"], f["flow_high"] = max(0.0, -lr) if lr == lr else np.nan, max(0.0, lr) if lr == lr else np.nan
+    f["flow_low"], f["flow_high"] = (np.nan, np.nan) if np.isnan(lr) else (max(0.0, -lr), max(0.0, lr))
     if spills is not None:
         known = spills[spills["start"] <= t]
         end = np.minimum(known["end"].to_numpy(), t)  # as known at t

@@ -32,7 +32,6 @@ N_BINS = 5
 pred = pd.read_csv("results/test_predictions.csv")
 res = pd.read_csv("results/model_results.csv").set_index("model")
 feat = pd.read_csv("data/processed/features.csv")
-feat["split"] = np.where(feat["year"] >= 2026, "test", "train")
 extra = ["rain_6h", "rain_7d", "flow_change_24h", "month", "extra_sample", "discountable"]
 pred = pred.merge(feat[["id", "sample_time_utc"] + extra], on=["id", "sample_time_utc"], how="left")
 pred["fail"] = pred["fail"].astype(bool)

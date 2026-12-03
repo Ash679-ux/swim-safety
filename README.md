@@ -2,7 +2,7 @@
 
 **Live page:** [swim-safety.streamlit.app](https://swim-safety.streamlit.app) shows each site's risk today.
 
-This project predicts whether a water sample at one of England's 20 river bathing sites will fail its bacteria limits, so a swimmer can judge whether the river is safe that day. The Environment Agency gives none of these sites a rain-based pollution forecast: its warnings were in force for 2 of 126 failures, while a simple rule using recent rain and the site's last result flagged 102 ([details](#how-this-compares-with-the-eas-own-forecasts)). The project also tests river flow and upstream sewage spills, and neither clearly adds anything beyond rain. I built the dataset from five public sources (about 1,000 samples, 4 million rain and flow readings, 73,000 sewage spills).
+This project predicts whether a water sample at one of England's 20 river bathing sites will fail its bacteria limits, so a swimmer can judge whether the river is safe that day. The Environment Agency gives none of these sites a rain-based pollution forecast: its warnings were in force for 2 of 126 failures, while a simple rule using recent rain and the site's last result caught 102, at the cost of far more alerts (271 against the EA's 10; [details](#how-this-compares-with-the-eas-own-forecasts)). The project also tests river flow and upstream sewage spills, and neither clearly adds anything beyond rain. I built the dataset from five public sources (about 1,000 samples, 4 million rain and flow readings, 73,000 sewage spills).
 
 ![Failure rate by rain in the previous 48 hours](results/figures/1_failure_rate_by_rain.png)
 
@@ -41,7 +41,7 @@ Trained on 2021–2025 (664 samples), tested on the unseen 2026 season (398 samp
 | Best model: logistic regression, all features | 0.54 (0.42–0.65) | 29 of 62 | 64 | 45% |
 | **Two-part rule: rain rule OR last known result failed** | | **48 of 62** | 146 | 33% |
 
-No model's PR-AUC is significantly different from the rain rule's (paired bootstrap). The two-part rule is what the live page uses. The idea for it came from studying the 2026 misses, so its cleaner evidence is 2021–2025, where it caught 145 of 177 failures against 106 for rain alone.
+No model's PR-AUC is significantly different from the rain rule's (paired bootstrap). The two-part rule is what the live page uses. The idea for it came from studying the 2026 misses, so its cleaner evidence is 2021–2025 (where only the 2.7 mm threshold was set, and the second trigger adds nothing to tune), where it caught 145 of 177 failures against 106 for rain alone.
 
 [RESULTS.md](RESULTS.md) has the rest: every model tried, calibration, error analysis, the threshold choice, predicting bacteria counts, and the spills experiment.
 
@@ -59,7 +59,7 @@ The archive covers 16 of the 20 sites and is patchy before 2025, so the comparis
 | Rain rule (> 2.7 mm in 48 h) | 194 | 81 | 42% |
 | Two-part rule | 271 | 102 | 38% |
 
-The EA doesn't try to forecast rain-driven pollution at these sites, so what the table measures is a gap in coverage. Official warnings were in force for 2 of the 126 failures; a rule anyone can check flagged 102. `scripts/check_ea_warnings.py` reproduces the table.
+The EA doesn't try to forecast rain-driven pollution at these sites, so what the table measures is a gap in coverage. Official warnings were in force for 2 of the 126 failures; a rule anyone can check caught 102, from 27 times as many alerts. `scripts/check_ea_warnings.py` reproduces the table.
 
 ## Data decisions
 

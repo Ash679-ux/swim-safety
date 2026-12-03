@@ -66,6 +66,10 @@ def rain_48h(lat, lon, now_ns):
 
 
 st.title("Is the river safe to swim in today?")
+st.write(f"Rain washes sewage and farm runoff into rivers, and a site that failed its last water test "
+         "often fails the next one. So this page flags a river bathing site in England if more than "
+         f"{RAIN_MM} mm of rain fell nearby in the last 48 hours, or if its latest Environment Agency "
+         f"water test failed (counted only if under {MAX_RESULT_AGE_D} days old).")
 now = pd.Timestamp.now(tz="UTC")
 st.caption(f"Checked {now.tz_convert('Europe/London'):%d %B %Y, %H:%M}. Data refreshes every hour.")
 st.warning("Not official advice. For the Environment Agency's own pollution warnings, check "
@@ -74,10 +78,13 @@ st.warning("Not official advice. For the Environment Agency's own pollution warn
 # file (scripts/update_last_samples.py), refreshed by hand; a stale file just ages results out.
 _ls = pd.read_csv("last_samples.csv", parse_dates=["sample_time"])
 LATEST = {r.id: (r.sample_time.tz_localize("UTC"), bool(r.failed)) for r in _ls.itertuples()}
-st.caption(f"Sample results last updated by hand; newest sample {_ls.sample_time.max():%d %B %Y}.")
-if not (5 <= now.month <= 9):
-    st.info("Outside the bathing season (May to September) there are no new samples, "
-            "so only the rain part of the rule can flag a site.")
+newest = _ls.sample_time.max()
+if 5 <= now.month <= 9:
+    st.caption(f"Water test results last updated by hand; newest test {newest:%d %B %Y}.")
+else:
+    st.info(f"The Environment Agency only tests the water from May to September. The latest results "
+            f"are from {newest:%d %B %Y}, too old to count, so until May a site is flagged only "
+            "if it has rained.")
 
 def site_row(s, now, rain, latest):
     when, failed = latest.get(s.id, (pd.NaT, False))

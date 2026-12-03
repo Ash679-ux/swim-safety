@@ -98,10 +98,14 @@ def build_rows(now_ns, latest):
     futures = {pool.submit(rain_48h, s.lat, s.long, now.value): s for s in sites.itertuples()}
     done, _ = wait(futures, timeout=DEADLINE_S)
     pool.shutdown(wait=False, cancel_futures=True)  # don't let a stuck request hold up the page
-    rain_ok = sum(not np.isnan(f.result()) for f in done & futures.keys())
+    for f in done:
+        if f.exception():  # e.g. an EA reply without "items": that site shows as unknown, not a crashed page
+            print(f"rain failed for {futures[f].site}: {f.exception()!r}", flush=True)
+    rain = {f: f.result() if f in done and not f.exception() else np.nan for f in futures}
+    rain_ok = sum(not np.isnan(x) for x in rain.values())
     print(f"samples: {len(latest)} sites; rain data: {rain_ok}/{len(sites)} sites; "
           f"{time.time() - t0:.0f} s", flush=True)
-    return [site_row(s, now, f.result() if f in done else np.nan, latest) for f, s in futures.items()]
+    return [site_row(s, now, rain[f], latest) for f, s in futures.items()]
 
 
 with st.spinner("Fetching rain data (about 30 seconds on the first load)..."):

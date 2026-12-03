@@ -63,7 +63,7 @@ def fetch_page(offset):
     raise SystemExit(f"Gave up at offset {offset}. Rerun to resume from here.")
 
 
-# ------------------------------------------------------------- 1. download
+# 1. download
 alerts, offset = [], 0
 with tqdm(desc="Downloading alert pages", unit="page") as bar:
     while True:
@@ -93,7 +93,7 @@ before = len(df)
 df = df.dropna(subset=["time_utc"]).drop_duplicates(["permitNumber", "locationName", "time_utc", "alertType"])
 print(f"Removed {before - len(df):,} repeated or undatable alerts")
 
-# ------------------------------------------------------------- 2. monitors
+# 2. monitors
 monitors = (df.sort_values("time_utc")
             .groupby("permitNumber")
             .agg(location=("locationName", "last"), watercourse=("receivingWaterCourse", "last"),
@@ -105,7 +105,7 @@ if (renamed > 1).any():
     print(f"Note: {(renamed > 1).sum()} permits appear under more than one location name; "
           "monitors are keyed by permit number.")
 
-# ---------------------------------------------------------------- 3. pairs
+# 3. pairs
 
 
 spills, offline, unmatched = [], [], {"spill": 0, "offline": 0}
@@ -134,7 +134,7 @@ for name, rows in [("spills", spills), ("offline", offline)]:
 
 monitors.to_csv(OUT / "monitors.csv", index=False)
 
-# --------------------------------------------------------------- 4. report
+# 4. report
 print(f"\n{len(monitors):,} monitors, alerts from {df['time_utc'].min():%Y-%m-%d} to {df['time_utc'].max():%Y-%m-%d}")
 print(f"{len(sp):,} spills  ({sp['ongoing'].sum()} still ongoing; "
       f"{unmatched['spill']} Stops dropped because their Start was before the history)")

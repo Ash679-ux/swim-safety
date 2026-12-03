@@ -17,7 +17,6 @@ from tqdm import tqdm
 
 from common import load_register, load_samples, text
 
-# Name fragments for the candidate sites (case-insensitive regex).
 CANDIDATES = {
     "Wolvercote": r"wolvercote",
     "Wallingford": r"wallingford",
@@ -25,7 +24,6 @@ CANDIDATES = {
     "Ham & Kingston": r"\bham\b|kingston",
     "Frensham": r"frensham",
 }
-# Candidate single-sample E. coli thresholds (cfu/100 ml) to compare.
 THRESHOLDS = [900, 1000]
 
 

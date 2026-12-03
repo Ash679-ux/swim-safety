@@ -65,7 +65,7 @@ print(f"{len(d)} Thames samples (2023+) at {d['id'].nunique()} sites: "
       f"{int(d['y'].sum())} failures ({d['y'].mean():.1%})")
 print(d.groupby("site")["y"].agg(samples="size", failures="sum").to_string(), "\n")
 
-# ------------------------------------------------- 1. within similar rain
+# 1. within similar rain
 d["recent_spill"] = d[MAIN] > 0
 print(f"1. Failure rate by rain group, with vs without an upstream spill ({MAIN} > 0):")
 tab = d.groupby(["rain_group", "recent_spill"], observed=True)["y"].agg(samples="size", failures="sum", rate="mean")
@@ -79,7 +79,7 @@ if len(both) == 2:
     print(f"   Fisher exact test, spill vs no spill (ignoring rain): p = {stats.fisher_exact(t)[1]:.3f}")
 
 
-# ---------------------------------------------- 2. likelihood-ratio test
+# 2. likelihood-ratio test
 def fit(y, X):
     """Logistic regression via statsmodels; returns None if it can't be fitted."""
     try:
@@ -113,7 +113,7 @@ for label, base in [("rain", ["log_rain"]), ("rain + flow", ["log_rain", "log_fl
           f"odds ratio per log(1 + spill hours) = {r['OR_per_log_unit']:.2f} "
           f"(95% CI {r['OR_lo']:.2f}-{r['OR_hi']:.2f}); AIC {r['AIC_base']:.1f} -> {r['AIC_with_spill']:.1f}")
 
-# ---------------------------------------------------- 3. permutation test
+# 3. permutation test
 def perm_test(feature):
     """LR statistic for `feature` vs its null with values shuffled within site x rain group."""
     sub = d.dropna(subset=["log_rain", f"log_{feature}"]).reset_index(drop=True)
@@ -146,7 +146,7 @@ perm_test(DILUTION)
 print("   This is the headline p-value: the likelihood-ratio test above adjusts for rain but not")
 print("   for site, while this test shuffles spills only within the same site and rain group.")
 
-# --------------------------------------------- 4. distance bands / windows
+# 4. distance bands / windows
 print("\n4. Which spill feature carries the signal? (exploratory, base = rain)")
 band = []
 for c in spill_cols:
@@ -159,7 +159,7 @@ if len(band):
           .to_string(index=False, float_format=lambda v: f"{v:.3f}"))
     rows += [{"analysis": "band", "base": "rain", **r} for r in band.to_dict("records")]
 
-# -------------------------------------------------- 5. prediction check
+# 5. prediction check
 print("\n5. Prediction check: repeated 5-fold CV PR-AUC (20 repeats)")
 X0, X1 = ["log_rain"], ["log_rain", f"log_{MAIN}"]
 cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=20, random_state=SEED)

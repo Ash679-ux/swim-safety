@@ -43,7 +43,7 @@ train, test = df[df["split"] == "train"].copy(), df[df["split"] == "test"].copy(
 rate, g = site_rate_map(train)
 train["site_rate"] = site_rate_by_other_seasons(train)
 test["site_rate"] = test["id"].map(rate).fillna(g)
-# ponytail: "<10"-style counts are taken at their reported value; a censored
+# "<10"-style counts are taken at their reported value; a censored
 # (Tobit) regression would treat them as "10 or less". Matters only for very
 # clean samples, which don't change the ranking near the limit much.
 # Two targets: log10 E. coli (as first planned), and log10 of whichever bacterium is

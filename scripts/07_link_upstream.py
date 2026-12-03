@@ -35,7 +35,7 @@ D8_MD5 = "c9ec32f43a0b77a8f616dd24a19828df"
 D8_FILE = Path("data/raw/d8/thames_d8.tif")
 OUT = Path("data/interim")
 SNAP_M = 300        # path must pass this close to the site (sites sit on a bank, not mid-channel)
-MAX_KM = 300        # stop tracing after this far
+MAX_KM = 300
 # ESRI D8 codes -> (row step, column step)
 STEPS = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1), 16: (0, -1), 32: (-1, -1), 64: (-1, 0), 128: (-1, 1)}
 
@@ -176,7 +176,7 @@ for ax, s in zip(axes.flat, sites.itertuples()):
 for ax in list(axes.flat)[len(sites):]:
     ax.axis("off")
 legend = {}
-for ax in axes.flat:  # combine legend entries from all panels
+for ax in axes.flat:
     for h, l in zip(*ax.get_legend_handles_labels()):
         legend.setdefault(l, h)
 order = [l for _, _, l in BANDS if l in legend] + ["bathing site"]

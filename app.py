@@ -23,7 +23,7 @@ from funcs import build_series, rain_total  # noqa: E402
 
 RAIN_MM = 2.7        # balanced rain-rule threshold, set on 2021-2025 data in 09_models.py
 RAIN_KM, N_RAIN = 15, 3
-MAX_RESULT_AGE_D = 14  # ponytail: a fixed cut-off for "recent"; the model used same-season results only
+MAX_RESULT_AGE_D = 14  # the evaluated rule used any same-season result at least 2 days old
 DEADLINE_S = 60  # whatever isn't back by then shows as unknown, so the page always loads
 RAIN_WORKERS = 8      # 20 sites at once (80 requests) hung on Streamlit Cloud
 FM = "https://environment.data.gov.uk/flood-monitoring"
@@ -32,8 +32,8 @@ FM = "https://environment.data.gov.uk/flood-monitoring"
 def rain_48h(lat, lon, now_ns):
     """Mean 48 h rain over the nearest gauges, using the same 80%-coverage rule as the pipeline.
     A gauge that doesn't answer within 30 s is skipped, like one with too many gaps.
-    ponytail: real-time flood-monitoring gauges, which can differ from the hydrology
-    gauges the models were trained on; matters if a site's nearest gauge is different."""
+    These are real-time flood-monitoring gauges, which can differ from the hydrology
+    gauges the models were trained on."""
     try:
         r = requests.get(f"{FM}/id/stations", timeout=(5, 20), params={
             "parameter": "rainfall", "lat": lat, "long": lon, "dist": RAIN_KM})
@@ -71,7 +71,7 @@ st.caption(f"Checked {now.tz_convert('Europe/London'):%d %B %Y, %H:%M}. Data ref
 st.warning("Not official advice. For the Environment Agency's own pollution warnings, check "
            "[Swimfo](https://environment.data.gov.uk/bwq/profiles/) before you swim.")
 # The EA's bathing-water API returns HTTP 429 to Streamlit Cloud, so results come from a committed
-# file (scripts/update_last_samples.py). ponytail: refreshed by hand; a stale file just ages results out.
+# file (scripts/update_last_samples.py), refreshed by hand; a stale file just ages results out.
 _ls = pd.read_csv("last_samples.csv", parse_dates=["sample_time"])
 LATEST = {r.id: (r.sample_time.tz_localize("UTC"), bool(r.failed)) for r in _ls.itertuples()}
 st.caption(f"Sample results last updated by hand; newest sample {_ls.sample_time.max():%d %B %Y}.")

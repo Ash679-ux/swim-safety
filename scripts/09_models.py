@@ -209,7 +209,6 @@ def evaluate(name, s_tr_oof, s_te, features):
            "precision": precision_score(y_te, pred, zero_division=0),
            "recall": recall_score(y_te, pred), "F1": f1_score(y_te, pred),
            "flagged": int(pred.sum()), "caught": int((pred & y_te).sum()), "failures": int(y_te.sum())}
-    # High-recall operating point, also set on the training predictions only
     thr_hr = recall_threshold(y_tr, s_tr_oof)
     pred_hr = (s_te >= thr_hr).astype(int)
     row.update({"threshold_hr": thr_hr, "precision_hr": precision_score(y_te, pred_hr, zero_division=0),
@@ -234,14 +233,12 @@ def record(name, oof, s_te, feats):
 
 timing = {}
 bar = tqdm(total=8, desc="Models", unit="model")
-# 1. Site failure rate only
 record("site_rate", site_rate_oof(), test["site_rate"].to_numpy(), SITE)
 bar.update(1)
-# 2. Rain rule: score is rain in the last 48 h; the threshold IS the rule's X mm
+# Rain rule: the score is rain in the last 48 h, so the threshold is the rule's X mm
 r48_tr, r48_te = train["rain_48h"].fillna(0).to_numpy(), test["rain_48h"].fillna(0).to_numpy()
 record("rain_rule", r48_tr, r48_te, ["rain_48h"])
 bar.update(1)
-# 3-5. Learned models
 ALL = RAIN + FLOW + SEASON + SITE
 models = {"logreg_rain": (logreg, RAIN + SEASON),
           "logreg_all": (logreg, ALL),
@@ -280,7 +277,6 @@ print(hr.to_string(index=False, float_format=lambda x: f"{x:.2f}",
 print("\nCalibration on 2026 (mean predicted probability vs actual failure rate; Brier: lower is better):")
 print(pd.DataFrame(calib).to_string(index=False, float_format=lambda x: f"{x:.3f}"))
 print("  Recalibration is fitted on the training years, so it can't correct for 2026 being a cleaner year.")
-# Paired bootstrap: is a model really better than the rain rule? Same resamples for both.
 print("\nPaired comparison with the rain rule (difference in PR-AUC, 95% range over the same resamples):")
 diffs = []
 for name in [r["model"] for r in rows if r["model"] != "rain_rule"]:
@@ -291,7 +287,6 @@ for name in [r["model"] for r in rows if r["model"] != "rain_rule"]:
     print(f"  {name:12s} {d.mean():+.3f} ({lo:+.3f} to {hi:+.3f}); better in {(d > 0).mean():.0%} of resamples -> {verdict}")
 pd.DataFrame(diffs).to_csv(RESULTS / "model_vs_rain_rule.csv", index=False)
 
-# Do the extra features help? Same model, with vs without them.
 print()
 for name, what in [("logreg_weather", "low flow + temperature + sunlight"),
                    ("logreg_history", "previous result + 14-day rain")]:

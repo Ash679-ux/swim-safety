@@ -28,15 +28,16 @@ import re
 from pathlib import Path
 
 import pandas as pd
-import requests
 from tqdm import tqdm
+
+from common import get_json
 
 API = "https://environment.data.gov.uk/hydrology"
 RAW = Path("data/raw/hydrology")
 OUT = Path("data/interim")
 RAW.mkdir(parents=True, exist_ok=True)
 
-RAIN_KM, N_RAIN = 15, 3      # up to 3 rain gauges within 15 km
+RAIN_KM, N_RAIN = 15, 3
 FLOW_KM, N_FLOW = 40, 1      # nearest flow station ON THE SAME RIVER within 40 km
 SEASON = ("04-15", "09-30")
 # Force a flow station for a site: {"site id": "station notation"}.
@@ -51,13 +52,6 @@ def site_river(name):
         return SITE_RIVER_OVERRIDES[name]
     m = re.search(r"River (\w+)", name) or re.match(r"(\w+) (?:at|above|below|in)\b", name)
     return m.group(1) if m else None
-
-
-def get_json(url, params=None):
-    r = requests.get(url, params=params, timeout=120)
-    if not r.ok:
-        raise SystemExit(f"HTTP {r.status_code} for {r.url}\n{r.text[:800]}")
-    return r.json()
 
 
 def items_of(data):
@@ -163,7 +157,6 @@ no_data = sorted(set(sites["site"]) - set(links[links.kind == "rain"]["site"]))
 if no_data:
     print("  ! no rain gauge found for:", no_data, "- raise RAIN_KM")
 
-# Download each station once for every season any linked site needs.
 jobs = {}
 all_years = sorted({int(y) for ys in years.values() for y in ys})
 for r in links.itertuples():

@@ -38,7 +38,6 @@ pred["fail"] = pred["fail"].astype(bool)
 pred["date"] = pd.to_datetime(pred["sample_time_utc"], utc=True, format="ISO8601").dt.tz_convert("Europe/London").dt.strftime("%Y-%m-%d")
 pred["which"] = np.select([(pred["ecoli"] > ECOLI_LIMIT) & (pred["ie"] > IE_LIMIT), pred["ecoli"] > ECOLI_LIMIT,
                            pred["ie"] > IE_LIMIT], ["both", "E. coli only", "enterococci only"], "neither")
-# How far over the limit: the larger of count / limit for the two bacteria
 pred["times_limit"] = np.maximum(pred["ecoli"] / ECOLI_LIMIT, pred["ie"] / IE_LIMIT).round(1)
 pred["rain_group"] = pd.cut(pred["rain_48h"], [-np.inf, 0.5, 4, np.inf], labels=["dry (<= 0.5 mm)", "light (0.5-4 mm)", "wet (> 4 mm)"])
 pred["severity"] = pd.cut(pred["times_limit"], [0, 2, 5, np.inf], labels=["1-2x limit", "2-5x limit", "> 5x limit"])
@@ -48,7 +47,7 @@ for m in MODELS:
 y = pred["fail"]
 print(f"2026 test season: {len(pred)} samples, {int(y.sum())} failures ({y.mean():.1%})\n")
 
-# ------------------------------------------------------------ 1. calibration
+# 1. calibration
 print("1. Calibration (predicted probability vs what actually happened)")
 fig, ax = plt.subplots(figsize=(6.4, 7))
 ax.plot([0, 1], [0, 1], color=AXIS, linewidth=1.5, zorder=1, label="perfect calibration")
@@ -86,7 +85,7 @@ fig.savefig(FIG / "4_calibration_2026.png", dpi=200, bbox_inches="tight", pad_in
 plt.close(fig)
 print("   (points below the diagonal = the model predicts more failures than happen)\n")
 
-# ---------------------------------------------------------- 2. missed failures
+# 2. missed failures
 fails = pred[y]
 for m, label in [(BEST, "best model (logistic regression, all features)"), ("rain_rule", "rain rule")]:
     caught = fails[f"alert_{m}"]
@@ -103,7 +102,7 @@ site_t = missed_best.groupby("site").size().sort_values(ascending=False)
 print(f"   Missed failures by site ({BEST}):")
 print(site_t.to_string())
 
-# --------------------------------------------------- 3. missed by every model
+# 3. missed by every model
 learned = ["rain_rule", "logreg_rain", "logreg_all", "forest_all"]
 all_missed = fails[~fails[[f"alert_{m}" for m in learned]].any(axis=1)]
 cols = ["site", "date", "rain_48h", "rain_6h", "rain_7d", "flow_rel", "ecoli", "ie", "which", "times_limit", "extra_sample"]
@@ -143,7 +142,7 @@ for point, col in [("balanced", "threshold"), ("high-recall", "threshold_hr")]:
             print(f"   {split:5s} {name:9s} flags {int(a_.sum()):3d}, catches {int((a_ & f).sum()):3d} of {int(f.sum())} failures "
                   f"(precision {(a_ & f).sum() / max(a_.sum(), 1):.0%}); dry-weather failures caught {int((a_ & dryf).sum())} of {int(dryf.sum())}")
 
-# --------------------------------------------------------- 4. false alarms
+# 4. false alarms
 fa = pred[pred[f"alert_{BEST}"] & ~y]
 print(f"\n4. False alarms by the best model: {len(fa)} of {int(pred[f'alert_{BEST}'].sum())} alerts")
 print(fa.groupby("site").size().sort_values(ascending=False).head(8).to_string())

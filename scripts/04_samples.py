@@ -82,7 +82,7 @@ def qualifier(v):
     return v.get("countQualifierNotation") if isinstance(v, dict) else (text(v) or None)
 
 
-# ---------------------------------------------------------------- 1. sites
+# 1. sites
 rivers = river_sites(load_register())
 site_rows = []
 for s in rivers:
@@ -112,7 +112,7 @@ if len(missing_xy):
     print("  ! no coordinates for:", missing_xy["site"].tolist())
     print("  samplingPoint field looks like:", json.dumps(rivers[0].get("samplingPoint"))[:400])
 
-# -------------------------------------------------------------- 2. samples
+# 2. samples
 rows, fields = [], set()
 for _, s in tqdm(sites.iterrows(), total=len(sites), desc="Loading samples", unit="site"):
     for it in load_samples(s["id"]):
@@ -145,7 +145,7 @@ print(f"Sample times: {int(has_offset.sum())} carry a time zone, {int((~has_offs
 for c in ("ecoli", "ie"):
     df[c] = pd.to_numeric(df[c], errors="coerce")
 
-# ------------------------------------------------------------- 3. cleaning
+# 3. cleaning
 log = [("all downloaded samples", len(df))]
 bad_time = df["sample_time_utc"].isna()
 df = df[~bad_time]
@@ -167,13 +167,13 @@ missing = df["ecoli"].isna() | df["ie"].isna()
 df = df[~missing]
 log.append(("after dropping missing counts", len(df)))
 
-# --------------------------------------------------------------- 4. labels
+# 4. labels
 
 df["fail_ecoli"] = fails(df["ecoli"], df["ecoli_qual"], ECOLI_LIMIT)
 df["fail_ie"] = fails(df["ie"], df["ie_qual"], IE_LIMIT)
 df["fail"] = df["fail_ecoli"] | df["fail_ie"]
 
-# ---------------------------------------------------------------- 5. flags
+# 5. flags
 local = df["sample_time_utc"].dt.tz_convert(LOCAL_TZ)
 df["year"] = local.dt.year
 md = local.dt.month * 100 + local.dt.day
@@ -184,7 +184,7 @@ df["extra_sample"] = same_season & (df["days_since_prev"] < SHORT_GAP_DAYS)
 df["censored"] = df["ecoli_qual"].isin(["<", ">"]) | df["ie_qual"].isin(["<", ">"])
 odd_low = ((df["ecoli_qual"] == "<") & (df["ecoli"] > ECOLI_LIMIT)) | ((df["ie_qual"] == "<") & (df["ie"] > IE_LIMIT))
 
-# --------------------------------------------------------------- 6. report
+# 6. report
 print("\nCleaning log:")
 for step, n in log:
     print(f"  {n:6d}  {step}")
@@ -215,7 +215,7 @@ assert not df.duplicated(["id", "sample_time_utc"]).any(), "duplicate samples re
 print(f"\nFINAL: {len(df)} samples, {int(df['fail'].sum())} fail ({df['fail'].mean():.1%}) "
       f"| train (<2026): {int((df['year'] < 2026).sum())} | test (2026): {int((df['year'] == 2026).sum())}")
 
-# ----------------------------------------------------------------- 7. save
+# 7. save
 cols = ["id", "site", "sample_time_utc", "year", "ecoli", "ecoli_qual", "ie", "ie_qual",
         "fail_ecoli", "fail_ie", "fail", "discountable", "extra_sample", "out_of_season",
         "censored", "days_since_prev", "sample_time_raw", "record_date", "uri"]

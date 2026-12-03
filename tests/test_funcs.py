@@ -17,7 +17,7 @@ def series(values, step=STEP, start=T0):
     return build_series(df, "v")["A"]
 
 
-# ----------------------------------------------------------------- labels
+# labels
 def test_label_rule():
     count = pd.Series([999, 1000, 1001, 1000, 1000])
     qual = pd.Series(["=", "=", "=", ">", "<"])
@@ -32,7 +32,7 @@ def test_text_unwraps_ea_values():
     assert text(None) == ""
 
 
-# ------------------------------------------------------------ spill pairing
+# spill pairing
 def alerts(*rows):
     return pd.DataFrame(rows, columns=["alertType", "time_utc"])
 
@@ -58,7 +58,7 @@ def test_pair_ignores_other_alert_types():
     assert pairs == [(1, 3)]
 
 
-# -------------------------------------------------------------- rain windows
+# rain windows
 def test_rain_total_sums_window_before_sample():
     s = series(np.full(4 * 48, 0.25))  # 48 h of 0.25 mm per 15 min = 1 mm/h
     t = T0 + 48 * HOUR
@@ -101,7 +101,7 @@ def test_flow_at_rejects_stale_readings():
     assert np.isnan(flow_at(s, T0 - HOUR))                  # before any reading
 
 
-# -------------------------------------------------------- events as known at t
+# events as known at t
 def test_as_known_at():
     ev = pd.DataFrame({"start": [1, 5, 20], "end": [3, 15, 30]})
     known = as_known_at(ev, 10)
@@ -109,7 +109,7 @@ def test_as_known_at():
     assert known["end"].tolist() == [3, NO_END]       # its Stop at 15 hasn't arrived yet
 
 
-# ------------------------------------------------------------- site history
+# site history
 def test_site_rate_has_no_label_leak():
     """Within one site and season, failing and passing samples must get the SAME
     site rate (a leave-one-out rate would give failures a lower one)."""
@@ -128,7 +128,7 @@ def test_site_rate_uses_only_other_seasons():
     assert rate.iloc[0] < rate.iloc[2]
 
 
-# ----------------------------------------------------------------- metrics
+# metrics
 @pytest.mark.parametrize("seed", range(20))
 def test_fast_ap_matches_sklearn(seed):
     rng = np.random.default_rng(seed)
@@ -137,7 +137,7 @@ def test_fast_ap_matches_sklearn(seed):
     assert fast_ap(y, s) == pytest.approx(average_precision_score(y, s), abs=1e-12)
 
 
-# ------------------------------------------------------- previous result
+# previous result
 def test_previous_result_only_uses_results_already_known():
     from funcs import previous_result
     day = 24 * HOUR

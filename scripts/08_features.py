@@ -65,6 +65,7 @@ TEST_YEAR = 2026
 RAIN_WINDOWS = {"6h": 6, "24h": 24, "48h": 48, "72h": 72, "7d": 168, "14d": 336}
 SPILL_WINDOWS, BANDS = (24, 48, 72), (10, 25, 50)
 SINCE_CAP_H = 30 * 24
+MAX_SPILL_H = 30 * 24
 DECAY_KM = 10
 N_LEAK_TESTS = 25
 
@@ -132,7 +133,7 @@ def site_features(t, gauges, rain, flow_st, flow, flow_median, spills, links_km,
     return f
 
 
-# ------------------------------------------------------------------- load
+# load
 samples = pd.read_csv(INTERIM / "samples.csv")
 samples["t"] = ns(samples["sample_time_utc"])
 sites = pd.read_csv(INTERIM / "sites.csv")
@@ -154,14 +155,19 @@ flow_median = train_flow.groupby("station")["m3s"].median().to_dict()
 
 spills = pd.read_csv(INTERIM / "spills.csv")
 spills["start"], spills["end"] = ns(spills["start_utc"]), ns(spills["end_utc"])
-spills = spills[spills["end"] > spills["start"]]  # drop zero-length spills
+spills = spills[spills["end"] > spills["start"]]  # zero-length spills
+# A spill with no Stop for over 30 days is almost certainly a stuck or silent monitor.
+# Capping at start + 30 days uses only the start time, so it is known at any sample time.
+stuck = spills["end"] - spills["start"] > MAX_SPILL_H * HOUR
+print(f"{int(stuck.sum())} of {len(spills)} spills open for over {MAX_SPILL_H // 24} days "
+      f"({int((spills['end'] == np.iinfo(np.int64).max).sum())} with no Stop at all): capped at {MAX_SPILL_H // 24} days")
+spills["end"] = np.minimum(spills["end"], spills["start"] + MAX_SPILL_H * HOUR)
 offline = pd.read_csv(INTERIM / "offline.csv")
 offline["start"], offline["end"] = ns(offline["start_utc"]), ns(offline["end_utc"])
 links = pd.read_csv(INTERIM / "upstream_links.csv")
 thames_ids = set(links["id"])
 print(f"{len(samples)} samples at {samples['id'].nunique()} sites; spill features for {len(thames_ids)} Thames sites")
 
-# Per-site lookups
 gauges = stations[stations["kind"] == "rain"].groupby("id")["station"].apply(list).to_dict()
 flow_station = stations[stations["kind"] == "flow"].set_index("id")["station"].to_dict()
 site_spills, site_links = {}, {}
@@ -172,7 +178,7 @@ for sid, g in links.groupby("id"):
     sp["river_km"] = sp["permitNumber"].map(km)
     site_spills[sid] = sp
 
-# ---------------------------------------------------------------- compute
+# compute
 def features_for(row, rain_, flow_, wx_, spills_override=None, offline_override=None):
     sid = row["id"]
     sp = spills_override if spills_override is not None else site_spills.get(sid)
@@ -198,7 +204,7 @@ out["thames"] = out["id"].isin(thames_ids)
 out["spill_data_ok"] = out["thames"] & (local.dt.year >= 2023)
 out["split"] = np.where(out["year"] >= TEST_YEAR, "test", "train")
 
-# ------------------------------------------------------------ leakage test
+# leakage test
 rng = np.random.default_rng(0)
 test_idx = rng.choice(samples.index, size=min(N_LEAK_TESTS, len(samples)), replace=False)
 thames_rows = samples.index[samples["id"].isin(thames_ids)]
@@ -227,7 +233,7 @@ print(f"Previous-result check: {too_new} samples use a result less than {RESULT_
 if too_new:
     raise SystemExit("Previous-result feature uses results that wouldn't be known yet.")
 
-# ----------------------------------------------------------------- report
+# report
 fcols = list(feats.columns) + list(prev.columns)
 print("\nMissing values per feature (% of rows where it applies):")
 for c in fcols:

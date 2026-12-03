@@ -19,13 +19,13 @@ from sklearn.metrics import average_precision_score, precision_recall_curve
 from plotstyle import AXIS, FIG, INK2, MUTED, SERIES, SURFACE, subtitle, wilson
 
 
-# ------------------------------------------------- 1. failure rate by rain
+# 1. failure rate by rain
 f = pd.read_csv("data/processed/features.csv")
 bins = [-0.01, 0.0, 0.5, 2, 4, 10, np.inf]
 labels = ["0", "0-0.5", "0.5-2", "2-4", "4-10", ">10"]
 f["rain_bin"] = pd.cut(f["rain_48h"], bins, labels=labels)
 g = f.groupby("rain_bin", observed=False)["fail"].agg(["sum", "size"])
-g = g[g["size"] > 0]  # drop empty rain groups
+g = g[g["size"] > 0]
 labels = list(g.index)
 rate = g["sum"] / g["size"]
 lo, hi = (np.array(v) for v in zip(*[wilson(k, n) for k, n in zip(g["sum"], g["size"])]))
@@ -47,7 +47,7 @@ fig.tight_layout()
 fig.savefig(FIG / "1_failure_rate_by_rain.png", dpi=200)
 plt.close(fig)
 
-# ------------------------------------------- 2. precision-recall, 2026 test
+# 2. precision-recall, 2026 test
 p = pd.read_csv("results/test_predictions.csv")
 y = p["fail"].astype(int).to_numpy()
 models = [("site_rate", "Site failure rate only"), ("rain_rule", "Rain rule (48 h rain)"),
@@ -70,7 +70,7 @@ fig.tight_layout()
 fig.savefig(FIG / "2_precision_recall_2026.png", dpi=200)
 plt.close(fig)
 
-# --------------------------------------------- 3. spill odds ratios by band
+# 3. spill odds ratios by band
 e = pd.read_csv("results/spills_experiment.csv")
 b = e[(e["analysis"] == "band") & e["spill_feature"].str.match(r"spill_h_\d+h_\d+km")].copy()
 b["window"] = b["spill_feature"].str.extract(r"_(\d+)h_").astype(int)[0]

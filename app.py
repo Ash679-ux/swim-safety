@@ -119,12 +119,15 @@ st.subheader(f"{flagged} of {len(table)} sites flagged today"
              + (f", {unknown} without rain data" if unknown else ""))
 
 # pydeck (comes with Streamlit) rather than st.map, which can't stop zooming out to the whole world
-pts = table.assign(rgb=level.map(lambda k: [int(COLOURS[k][0][i:i + 2], 16) for i in (1, 3, 5)]))[["lat", "lon", "rgb"]]
+pts = table.assign(rgb=level.map(lambda k: [int(COLOURS[k][0][i:i + 2], 16) for i in (1, 3, 5)]),
+                   rain=table["Rain, last 48 h (mm)"].map(lambda x: "no data" if np.isnan(x) else f"{x:.1f} mm"))
 st.pydeck_chart(pdk.Deck(
     map_style=None,  # None = Streamlit's own basemap, matching the light/dark theme
-    layers=[pdk.Layer("ScatterplotLayer", pts, get_position=["lon", "lat"], get_fill_color="rgb",
-                      get_radius=3000, radius_min_pixels=5)],
-    initial_view_state=pdk.ViewState(latitude=pts.lat.mean(), longitude=pts.lon.mean(), zoom=5.3, min_zoom=5)))
+    layers=[pdk.Layer("ScatterplotLayer", pts[["lat", "lon", "rgb", "Site", "Risk", "rain"]],
+                      get_position=["lon", "lat"], get_fill_color="rgb",
+                      get_radius=3000, radius_min_pixels=5, pickable=True)],
+    initial_view_state=pdk.ViewState(latitude=pts.lat.mean(), longitude=pts.lon.mean(), zoom=5.3, min_zoom=5),
+    tooltip={"text": "{Site}\n{Risk}\nRain, last 48 h: {rain}"}))
 st.caption("Red: higher risk. Green: lower risk. Grey: no rain data.")
 
 st.dataframe(table.drop(columns=["lat", "lon"]).style.map(
